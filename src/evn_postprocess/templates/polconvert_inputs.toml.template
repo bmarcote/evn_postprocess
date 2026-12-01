@@ -63,8 +63,12 @@ solve_amp = true
 # It will store the required conversion and create the plots on how the converted data would end up.
 to_compute = true
 
+out_gainfile = 'polconvert.gains'
+
 # Wherever PolConvert will apply the conversion into the FITS-IDI files (all listed idi_files).
 to_apply = true
+
+gainfiles = ['polconvert.gains']
 
 use_rates = true
 use_delays = true
