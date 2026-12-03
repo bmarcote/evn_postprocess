@@ -214,8 +214,19 @@ class TestMpcPassSources:
 class TestFeedbackPagesUsePassSources:
     """Every feedback page shows the sources of the pass it belongs to."""
 
-    def _exp(self, tmp_path: Path, per_pass: list[list[str]]) -> experiment.Experiment:
-        """An experiment whose n passes carry the given source names (all targets)."""
+    def _exp(self, tmp_path: Path, per_pass: list[list[str]],
+             pipelined: list[bool] | None = None) -> experiment.Experiment:
+        """An experiment whose n passes carry the given source names (all targets).
+
+        Args:
+            tmp_path (Path): Directory used for every experiment directory (incl. pipe_out).
+            per_pass (list[list[str]]): Source names of each correlator pass, in order.
+            pipelined (list[bool] | None): Pipeline flag of each pass; all True if None.
+
+        Returns:
+            experiment.Experiment: The experiment EM164B with those correlator passes.
+        """
+        pipelined = pipelined if pipelined is not None else [True] * len(per_pass)
         dirs = experiment.Dirs(logs=tmp_path, plots=tmp_path, pipeline=tmp_path, pipe_in=tmp_path,
                                pipe_out=tmp_path, pipe_temp=tmp_path)
         exp_sources = experiment.Sources()
@@ -223,9 +234,9 @@ class TestFeedbackPagesUsePassSources:
             exp_sources.append(experiment.Source(name=name, coordinates=_sky(10.0 + i, 40.0),
                                                  type=experiment.SourceType.target))
         exp = experiment.Experiment('EM164B', dt.date(2026, 4, 10), 'tester', dirs, sources=exp_sources)
-        for i, names in enumerate(per_pass, 1):
+        for i, (names, is_pipelined) in enumerate(zip(per_pass, pipelined), 1):
             apass = experiment.CorrelatorPass(Path(f'em164b_{i}_1.lis'), Path(f'em164b_{i}_1.ms'),
-                                              f'em164b_{i}_1.IDI', True)
+                                              f'em164b_{i}_1.IDI', is_pipelined)
             for name in names:
                 apass.sources.append(experiment.Source(name=name, coordinates=exp_sources[name].coordinates,
                                                        type=experiment.SourceType.target))
@@ -262,6 +273,40 @@ class TestFeedbackPagesUsePassSources:
         assert pipeline.pipeline_feedback(exp) is True
         assert calls[0]['sources'] == ['3C84', 'TARGET1']
         assert calls[1]['sources'] == [s.name for s in exp.sources]
+
+
+class TestFeedbackPageNaming:
+    """With more than one pipelined pass, the n-th one is fed to the feedback as {expname}_n."""
+
+    _exp = TestFeedbackPagesUsePassSources._exp
+    _record = TestFeedbackPagesUsePassSources._record
+
+    def test_multiple_pipelined_passes_are_named_expname_n(self, tmp_path, monkeypatch):
+        exp = self._exp(tmp_path, [['3C84'], ['TARGET1'], ['TARGET2']])
+        calls = self._record(monkeypatch)
+        assert pipeline.pipeline_feedback(exp) is True
+        assert [c['expname'] for c in calls] == ['em164b_1', 'em164b_2', 'em164b_3']
+
+    def test_the_numbering_counts_only_the_pipelined_passes(self, tmp_path, monkeypatch):
+        # Pass 2 is not pipelined: pass 3 becomes the second pipeline run, hence em164b_2.
+        exp = self._exp(tmp_path, [['3C84'], ['TARGET1'], ['TARGET2']], pipelined=[True, False, True])
+        calls = self._record(monkeypatch)
+        assert pipeline.pipeline_feedback(exp) is True
+        assert calls == [{'expname': 'em164b_1', 'sources': ['3C84']},
+                         {'expname': 'em164b_2', 'sources': ['TARGET2']}]
+
+    def test_a_single_pipelined_pass_has_no_suffix(self, tmp_path, monkeypatch):
+        exp = self._exp(tmp_path, [['3C84'], ['TARGET1']], pipelined=[False, True])
+        calls = self._record(monkeypatch)
+        assert pipeline.pipeline_feedback(exp) is True
+        assert calls == [{'expname': 'em164b', 'sources': ['TARGET1']}]
+
+    def test_the_pages_written_on_disk_follow_the_expname_n_naming(self, tmp_path):
+        exp = self._exp(tmp_path, [['3C84'], ['TARGET1']])
+        (tmp_path / 'em164b.html').write_text('stale single-pass page')
+        assert pipeline.pipeline_feedback(exp) is True
+        assert sorted(p.name for p in tmp_path.glob('*.html')) == ['em164b_1.html', 'em164b_2.html']
+        assert 'EM164B_1' in (tmp_path / 'em164b_1.html').read_text()
 
 
 class TestInputFileAllSourcesIsDeterministic:
