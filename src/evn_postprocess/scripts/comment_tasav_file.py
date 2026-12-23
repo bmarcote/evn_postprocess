@@ -68,7 +68,7 @@ args = parser.parse_args()
 
 
 def get_input_file_info():
-    """Parse the observed sources from the pipeline input file (/data/pipe/{exp}/in/{exp}.inp.txt).
+    """Parse the observed sources from the pipeline input file (/data/exp/{EXP}/pipeline/in/{exp}.inp.txt).
     It searches for the bandpass=, target= and phaseref= lines.
 
     Returns
@@ -86,8 +86,8 @@ def get_input_file_info():
         - do_primarybeam : Bool
             If primary beam corrections were applied.
     """
-    with open('/data/pipe/{}/in/{}.inp.txt'.format(args.experiment.lower().split('_')[0],
-                                       args.experiment.lower()), 'r') as inpfile:
+    with open('/data/exp/{}/pipeline/in/{}.inp.txt'.format(args.experiment.upper().split('_')[0],
+                                                           args.experiment.lower()), 'r') as inpfile:
         phaseref = None
         cutoff = 7
         target = None
@@ -152,7 +152,7 @@ def parse_sources(bpass, phaseref, target):
 
 def get_setup():
     """Get the observation setup from the {exp}.SCAN file created by the Pipeline:
-    It takes the file {exp}.SCAN that should be in /data/pipe/{exp}/out/.
+    It takes the file {exp}.SCAN that should be in /data/exp/{EXP}/pipeline/out/.
 
     Returns
         - freq : float (GHz)
@@ -169,8 +169,8 @@ def get_setup():
             2 - dual pol.
             4 - ful pol.
     """
-    with open('/data/pipe/{}/out/{}.SCAN'.format(args.experiment.lower().split('_')[0],
-                                       args.experiment.lower()), 'r') as scanfile:
+    with open('/data/exp/{}/pipeline/out/{}.SCAN'.format(args.experiment.upper().split('_')[0],
+                                                         args.experiment.lower()), 'r') as scanfile:
         freq: float | None = None
         lastline: str | None = None
         for scanline in scanfile.readlines():
@@ -280,10 +280,10 @@ def parse_setup(exp, type_exp, freq, datarate, number_ifs, bandwidth, pols):
 
 def get_antennas():
     """Returns a list of all antennas participating in the experiment. It takes the information
-    from the {exp}.DTSUM located in /data/pipe/{exp}/out/.
+    from the {exp}.DTSUM located in /data/exp/{exp}/pipeline/out/.
     """
-    with open('/data/pipe/{}/out/{}.DTSUM'.format(args.experiment.lower().split('_')[0],
-                                       args.experiment.lower()), 'r') as dtsumfile:
+    with open('/data/exp/{}/pipeline/out/{}.DTSUM'.format(args.experiment.upper().split('_')[0],
+                                                          args.experiment.lower()), 'r') as dtsumfile:
         list_antennas = []
         inside_array = False
         for dtline in dtsumfile.readlines():
@@ -350,7 +350,7 @@ with open(template_comment_file, 'r') as template:
                      station_info=parse_antennas(get_antennas()), fringe_cutoff=fringe_cutoff,
                      ref_antenna=refant, type_info=parse_line_info(type_experiment))
     if args.output_comment is None:
-        outputdir = '/data/pipe/{}/out'.format(args.experiment.lower().split('_')[0])
+        outputdir = '/data/exp/{}/pipeline/out'.format(args.experiment.upper().split('_')[0])
     else:
         outputdir = args.output_comment if args.output_comment[-1] != '/' else args.output_comment[:-1]
 
@@ -374,7 +374,7 @@ with open(template_tasav_file.replace('template', 'template-pbcor' if do_pb_cor 
                                 fringe_sources=parse_sources_list(list(set(bp_sources + pcal_sources)), 3),
                                 bandpass_sources=parse_sources_list(bp_sources, 4))
     if args.output_tasav is None:
-        outputdir = '/data/pipe/{}/in'.format(args.experiment.lower().split('_')[0])
+        outputdir = '/data/exp/{}/pipeline/in'.format(args.experiment.upper().split('_')[0])
     else:
         outputdir = args.output_tasav if args.output_tasav[-1] != '/' else args.output_tasav[:-1]
 
