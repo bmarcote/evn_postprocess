@@ -521,6 +521,17 @@ def get_metadata_from_ms(exp: experiment.Experiment) -> bool:
         exp.timerange = [min(s.starttime for s in with_data),
                          max(s.starttime + timedelta(seconds=s.duration_s) for s in with_data)]
 
+    # e-EVN: the vex is shared by the whole run, so $EXPER exper_nominal_start (what parse_obsdate
+    # uses) is the start of the run's first experiment, which may be a day before this one. Take the
+    # observing date from the start of this experiment's own data instead. It is only done when
+    # scans actually have data: the all-scheduled-scans fallback above would span the whole run.
+    if exp.eEVNname and exp.timerange and any(s.stations_observed for s in timed):
+        data_date = exp.timerange[0].date()
+        if data_date != exp.obsdate:
+            logger.info(f"{exp.expname} is part of the e-EVN run {exp.eEVNname}: observing date set to the "
+                        f"start of its data, {data_date} (the vex nominal start gave {exp.obsdate}).")
+            exp.obsdate = data_date
+
     # Antennas scheduled (from VEX) but absent from every MS get observed=False.
     for ant_name in exp.antennas.names:
         exp.antennas[ant_name].observed = any((ant_name in a_pass.antennas) and a_pass.antennas[ant_name].observed \
